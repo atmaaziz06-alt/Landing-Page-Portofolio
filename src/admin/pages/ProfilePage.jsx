@@ -23,6 +23,7 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingAbout, setUploadingAbout] = useState(false);
+  const [uploadingResume, setUploadingResume] = useState(false);
 
   const [cropModal, setCropModal] = useState({
     isOpen: false,
@@ -91,6 +92,35 @@ export default function ProfilePage() {
       }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
+    }
+  };
+
+  const handleResumeUpload = async (file) => {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) {
+      toast.error('File CV harus berformat PDF.');
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      toast.error('Ukuran file CV maksimal 100 MB.');
+      return;
+    }
+
+    setUploadingResume(true);
+    try {
+      const res = await api.uploadFile(file);
+      if (!res.success || !res.url) {
+        throw new Error(res.message || 'URL file tidak tersedia.');
+      }
+      setFormData((prev) => ({
+        ...prev,
+        availability: { ...prev.availability, resumeUrl: res.url }
+      }));
+      toast.success('CV berhasil diunggah. Klik Simpan Perubahan untuk menerapkannya.');
+    } catch (err) {
+      toast.error('Gagal mengunggah CV: ' + err.message);
+    } finally {
+      setUploadingResume(false);
     }
   };
 
@@ -254,7 +284,7 @@ export default function ProfilePage() {
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={isSaving}
+          disabled={isSaving || uploadingResume}
           className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#E66F52] hover:bg-[#D65F42] text-white text-sm font-medium shadow-card hover:shadow-subtle transition-all duration-200 cursor-pointer disabled:opacity-50 hover-lift"
         >
           {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -504,17 +534,35 @@ export default function ProfilePage() {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#171717] mb-1.5">
-                URL File Resume / CV
+                File Resume / CV (PDF)
               </label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="text"
-                  name="avail_resumeUrl"
-                  value={formData.availability.resumeUrl}
-                  onChange={handleChange}
-                  placeholder="/assets/CV ATS Raditya Atma Aziz_Graphic Design.pdf atau link Google Drive"
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm text-[#171717] focus:border-[#E66F52] focus:outline-none focus:ring-1 focus:ring-[#E66F52]"
-                />
+              <div className="flex flex-col items-start gap-3">
+                <label className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#E66F52] hover:bg-[#D65F42] text-white text-xs font-medium shadow-xs transition-all hover-lift ${uploadingResume ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                  {uploadingResume ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  <span>{uploadingResume ? 'Mengunggah CV...' : 'Upload CV Baru'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    className="hidden"
+                    disabled={uploadingResume}
+                    onChange={(e) => {
+                      handleResumeUpload(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {formData.availability.resumeUrl && (
+                  <a
+                    href={formData.availability.resumeUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 text-xs text-[#5F5A57] hover:text-[#E66F52] underline underline-offset-2"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>Lihat CV saat ini</span>
+                  </a>
+                )}
+                <p className="text-[11px] text-[#5F5A57]">Format PDF, maksimal 100 MB. Klik Simpan Perubahan setelah upload selesai.</p>
               </div>
             </div>
           </div>
@@ -524,7 +572,7 @@ export default function ProfilePage() {
         <div className="flex justify-end pt-2">
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || uploadingResume}
             className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#E66F52] hover:bg-[#D65F42] text-white text-sm font-semibold shadow-card hover:shadow-subtle transition-all duration-200 cursor-pointer disabled:opacity-50 hover-lift"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
