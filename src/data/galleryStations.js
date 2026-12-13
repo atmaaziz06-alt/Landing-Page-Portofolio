@@ -1,12 +1,13 @@
 // src/data/galleryStations.js
-// Exact Camera Contract timeline stations for the scroll-driven 3D exhibition gallery.
+// Exact Camera Contract timeline stations for the scroll-driven 3D architectural gallery.
+// Bay piers stand at z = +7.0, -0.5, -8.0, -15.5, -23.0; Entrance Atrium sits cleanly at z = +7..+16.
 
 export const GALLERY_STATIONS = [
   {
     id: 'art-1',
     index: 0,
     wall: 'left',
-    position: [-5.12, 2.24, 7.75],
+    position: [-5.12, 2.26, 3.25],
     rotationY: Math.PI / 2,
     frameMaxW: 2.55,
     frameMaxH: 2.45,
@@ -21,7 +22,7 @@ export const GALLERY_STATIONS = [
     id: 'art-2',
     index: 1,
     wall: 'right',
-    position: [5.12, 2.24, 0.25],
+    position: [5.12, 2.26, -4.25],
     rotationY: -Math.PI / 2,
     frameMaxW: 2.55,
     frameMaxH: 2.45,
@@ -36,7 +37,7 @@ export const GALLERY_STATIONS = [
     id: 'art-3',
     index: 2,
     wall: 'left',
-    position: [-5.12, 2.24, -7.25],
+    position: [-5.12, 2.26, -11.75],
     rotationY: Math.PI / 2,
     frameMaxW: 2.65,
     frameMaxH: 2.45,
@@ -51,7 +52,7 @@ export const GALLERY_STATIONS = [
     id: 'art-4',
     index: 3,
     wall: 'right',
-    position: [5.12, 2.24, -14.75],
+    position: [5.12, 2.26, -19.25],
     rotationY: -Math.PI / 2,
     frameMaxW: 2.55,
     frameMaxH: 2.45,
@@ -66,7 +67,7 @@ export const GALLERY_STATIONS = [
     id: 'art-5',
     index: 4,
     wall: 'end',
-    position: [0.0, 2.38, -23.86],
+    position: [0.0, 2.38, -27.82],
     rotationY: 0,
     frameMaxW: 3.15,
     frameMaxH: 2.65,
