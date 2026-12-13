@@ -7,6 +7,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
 import FormRequirementsNote from '../components/FormRequirementsNote';
+import LocationAutocomplete from '../components/LocationAutocomplete';
 import { usePortfolioData } from '../../context/PortfolioDataContext';
 import {
   Briefcase,
@@ -99,17 +100,6 @@ export default function ExperiencePage() {
     displayOrder: 1,
     isVisible: true
   });
-  const [locationSearch, setLocationSearch] = useState({
-    query: '',
-    suggestions: [],
-    error: ''
-  });
-  const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
-  const [activeLocationSuggestion, setActiveLocationSuggestion] = useState(-1);
-  const currentLocationSuggestions = locationSearch.query === formData.location.trim()
-    ? locationSearch.suggestions
-    : [];
-
   const loadExperiences = async () => {
     try {
       const res = await api.getExperience(true);
@@ -126,67 +116,6 @@ export default function ExperiencePage() {
   useEffect(() => {
     loadExperiences();
   }, []);
-
-  useEffect(() => {
-    const query = formData.location.trim();
-    if (!isFormOpen || !isLocationMenuOpen || query.length < 3) {
-      return;
-    }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(async () => {
-      try {
-        const response = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10`,
-          { signal: controller.signal }
-        );
-        if (!response.ok) {
-          throw new Error(`Permintaan saran lokasi gagal (${response.status})`);
-        }
-
-        const data = await response.json();
-        const suggestions = (Array.isArray(data.features) ? data.features : [])
-          .map(({ properties = {} }) => {
-            const parts = [
-              properties.name,
-              properties.housenumber,
-              properties.street,
-              properties.district,
-              properties.city,
-              properties.county,
-              properties.state,
-              properties.country
-            ].filter(Boolean);
-            const label = [...new Set(parts)].join(', ');
-            return label
-              ? { label, isIndonesia: properties.countrycode === 'ID' }
-              : null;
-          })
-          .filter(Boolean)
-          .sort((left, right) => Number(right.isIndonesia) - Number(left.isIndonesia))
-          .filter((suggestion, index, results) =>
-            results.findIndex(({ label }) => label === suggestion.label) === index
-          )
-          .slice(0, 5)
-          .map(({ label }) => ({ label }));
-
-        setLocationSearch({ query, suggestions, error: '' });
-      } catch (error) {
-        if (error.name !== 'AbortError') {
-          setLocationSearch({
-            query,
-            suggestions: [],
-            error: 'Saran lokasi tidak tersedia. Kamu tetap bisa memasukkan lokasi manual.'
-          });
-        }
-      }
-    }, 350);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [formData.location, isFormOpen, isLocationMenuOpen]);
 
   // Open add form if query param ?action=add is set
   useEffect(() => {
@@ -694,100 +623,11 @@ export default function ExperiencePage() {
                   <label className="block text-xs font-semibold text-[#171717] mb-1.5">
                     Lokasi Kerja
                   </label>
-                  <div className="relative flex gap-2">
-                    <input
-                      type="text"
-                      value={formData.location}
-                      onChange={(e) => {
-                        setFormData({ ...formData, location: e.target.value });
-                        setLocationSearch({ query: '', suggestions: [], error: '' });
-                        setActiveLocationSuggestion(-1);
-                        setIsLocationMenuOpen(true);
-                      }}
-                      onFocus={() => setIsLocationMenuOpen(true)}
-                      onBlur={() => setIsLocationMenuOpen(false)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'ArrowDown' && currentLocationSuggestions.length) {
-                          event.preventDefault();
-                          setActiveLocationSuggestion((current) =>
-                            (current + 1) % currentLocationSuggestions.length
-                          );
-                        } else if (event.key === 'ArrowUp' && currentLocationSuggestions.length) {
-                          event.preventDefault();
-                          setActiveLocationSuggestion((current) =>
-                            current <= 0 ? currentLocationSuggestions.length - 1 : current - 1
-                          );
-                        } else if (
-                          event.key === 'Enter' &&
-                          activeLocationSuggestion >= 0 &&
-                          currentLocationSuggestions[activeLocationSuggestion]
-                        ) {
-                          event.preventDefault();
-                          setFormData({
-                            ...formData,
-                            location: currentLocationSuggestions[activeLocationSuggestion].label
-                          });
-                          setIsLocationMenuOpen(false);
-                        } else if (event.key === 'Escape') {
-                          setIsLocationMenuOpen(false);
-                        }
-                      }}
-                      placeholder="Cari atau masukkan lokasi kerja"
-                      role="combobox"
-                      aria-autocomplete="list"
-                      aria-expanded={isLocationMenuOpen && formData.location.trim().length >= 3}
-                      aria-controls="experience-location-suggestions"
-                      aria-activedescendant={
-                        activeLocationSuggestion >= 0
-                          ? `experience-location-suggestion-${activeLocationSuggestion}`
-                          : undefined
-                      }
-                      className="min-w-0 flex-1 px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
-                    />
-                    {isLocationMenuOpen && formData.location.trim().length >= 3 && (
-                      <div
-                        id="experience-location-suggestions"
-                        role="listbox"
-                        className="absolute left-0 right-14 top-full z-10 mt-1 overflow-hidden rounded-xl border border-[rgba(23,23,23,0.1)] bg-white shadow-lg"
-                      >
-                        {locationSearch.query !== formData.location.trim() ? (
-                          <div className="px-4 py-3 text-xs text-[#5F5A57]">
-                            Mencari lokasi...
-                          </div>
-                        ) : locationSearch.error ? (
-                          <div className="px-4 py-3 text-xs text-[#5F5A57]">
-                            {locationSearch.error}
-                          </div>
-                        ) : currentLocationSuggestions.length ? (
-                          currentLocationSuggestions.map((suggestion, index) => (
-                            <button
-                              key={`${suggestion.label}-${index}`}
-                              id={`experience-location-suggestion-${index}`}
-                              type="button"
-                              role="option"
-                              aria-selected={activeLocationSuggestion === index}
-                              onMouseDown={(event) => event.preventDefault()}
-                              onClick={() => {
-                                setFormData({ ...formData, location: suggestion.label });
-                                setIsLocationMenuOpen(false);
-                              }}
-                              className={`block w-full px-4 py-2.5 text-left text-xs text-[#171717] hover:bg-[#FBEFE9] ${
-                                activeLocationSuggestion === index ? 'bg-[#FBEFE9]' : ''
-                              }`}
-                            >
-                              <span className="flex items-start gap-2">
-                                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E66F52]" />
-                                <span>{suggestion.label}</span>
-                              </span>
-                            </button>
-                          ))
-                        ) : (
-                          <div className="px-4 py-3 text-xs text-[#5F5A57]">
-                            Tidak ada saran. Kamu tetap bisa memasukkan lokasi manual.
-                          </div>
-                        )}
-                      </div>
-                    )}
+                  <LocationAutocomplete
+                    value={formData.location}
+                    onValueChange={(location) => setFormData({ ...formData, location })}
+                    placeholder="Cari atau masukkan lokasi kerja"
+                  >
                     <a
                       href={formData.location.trim()
                         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formData.location)}`
@@ -802,7 +642,7 @@ export default function ExperiencePage() {
                     >
                       <ExternalLink className="w-4 h-4" />
                     </a>
-                  </div>
+                  </LocationAutocomplete>
                 </div>
 
                 <div>
