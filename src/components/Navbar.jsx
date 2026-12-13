@@ -39,8 +39,8 @@ export default function Navbar() {
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         isScrolled
-          ? 'py-3 glass-nav border-b border-[rgba(23,23,23,0.08)] shadow-sm'
-          : 'py-4 bg-[#F8EEE8]/82 backdrop-blur-md border-b border-[rgba(23,23,23,0.06)]'
+          ? 'py-3.5 glass-nav border-b border-[rgba(23,23,23,0.06)] shadow-sm'
+          : 'py-6 bg-transparent'
       }`}
     >
       <div className="max-w-[1240px] mx-auto px-5 sm:px-8 flex items-center justify-between">
