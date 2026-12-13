@@ -137,7 +137,7 @@ export default function ExperiencePage() {
     const timeoutId = window.setTimeout(async () => {
       try {
         const response = await fetch(
-          `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=5&lang=id`,
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=10`,
           { signal: controller.signal }
         );
         if (!response.ok) {
@@ -145,7 +145,7 @@ export default function ExperiencePage() {
         }
 
         const data = await response.json();
-        const suggestions = (data.features || [])
+        const suggestions = (Array.isArray(data.features) ? data.features : [])
           .map(({ properties = {} }) => {
             const parts = [
               properties.name,
@@ -158,9 +158,17 @@ export default function ExperiencePage() {
               properties.country
             ].filter(Boolean);
             const label = [...new Set(parts)].join(', ');
-            return label ? { label } : null;
+            return label
+              ? { label, isIndonesia: properties.countrycode === 'ID' }
+              : null;
           })
-          .filter(Boolean);
+          .filter(Boolean)
+          .sort((left, right) => Number(right.isIndonesia) - Number(left.isIndonesia))
+          .filter((suggestion, index, results) =>
+            results.findIndex(({ label }) => label === suggestion.label) === index
+          )
+          .slice(0, 5)
+          .map(({ label }) => ({ label }));
 
         setLocationSearch({ query, suggestions, error: '' });
       } catch (error) {
