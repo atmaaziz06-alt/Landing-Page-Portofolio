@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import { usePortfolioData } from '../../context/PortfolioDataContext';
 import {
   Briefcase,
@@ -19,9 +20,49 @@ import {
   Building2,
   MapPin,
   Calendar,
-  Save,
-  Search
+  Search,
+  ExternalLink
 } from 'lucide-react';
+
+const employmentTypes = [
+  'Magang WFO',
+  'Magang WFH',
+  'Magang Hybrid',
+  'Kerja WFO Full Time',
+  'Kerja WFH Full Time',
+  'Kerja Hybrid Full Time',
+  'Kerja Part Time',
+  'Freelance'
+];
+
+const monthNumbers = new Map(
+  ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    .map((month, index) => [month.toLowerCase(), String(index + 1).padStart(2, '0')])
+);
+
+function parseLegacyPeriod(period = '') {
+  const dates = [...period.matchAll(/\b([A-Za-z]+)\s+(\d{4})\b/g)]
+    .map(([, month, year]) => {
+      const monthNumber = monthNumbers.get(month.toLowerCase());
+      return monthNumber ? `${year}-${monthNumber}` : '';
+    })
+    .filter(Boolean);
+
+  return {
+    startDate: dates[0] || '',
+    endDate: dates[1] || '',
+    isCurrent: /\b(present|current)\b/i.test(period)
+  };
+}
+
+function formatMonthLabel(value) {
+  const [year, month] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
 
 export default function ExperiencePage() {
   const toast = useToast();
@@ -47,7 +88,11 @@ export default function ExperiencePage() {
     company: '',
     role: '',
     period: '',
+    startDate: '',
+    endDate: '',
+    isCurrent: false,
     location: '',
+    employmentType: '',
     description: '',
     highlights: '',
     logoUrl: '',
@@ -87,7 +132,11 @@ export default function ExperiencePage() {
       company: '',
       role: '',
       period: '',
+      startDate: '',
+      endDate: '',
+      isCurrent: false,
       location: '',
+      employmentType: '',
       description: '',
       highlights: '',
       logoUrl: '',
@@ -98,12 +147,17 @@ export default function ExperiencePage() {
   };
 
   const openEditModal = (item) => {
+    const legacyPeriod = parseLegacyPeriod(item.period);
     setEditingItem(item);
     setFormData({
       company: item.company,
       role: item.role,
       period: item.period || '',
+      startDate: item.startDate || legacyPeriod.startDate,
+      endDate: item.endDate || legacyPeriod.endDate,
+      isCurrent: Boolean(item.isCurrent || legacyPeriod.isCurrent),
       location: item.location || '',
+      employmentType: item.employmentType || '',
       description: item.description || '',
       highlights: Array.isArray(item.highlights) ? item.highlights.join('\n') : '',
       logoUrl: item.logoUrl || '',
@@ -180,11 +234,31 @@ export default function ExperiencePage() {
       toast.error('Posisi / Role wajib diisi.');
       return;
     }
+    if (formData.endDate && !formData.startDate) {
+      toast.error('Tanggal mulai perlu diisi jika tanggal akhir dipilih.');
+      return;
+    }
+    if (formData.isCurrent && !formData.startDate) {
+      toast.error('Tanggal mulai wajib diisi untuk pengalaman yang masih berjalan.');
+      return;
+    }
+    if (formData.startDate && !formData.endDate && !formData.isCurrent) {
+      toast.error('Isi tanggal akhir atau centang Masih Bekerja.');
+      return;
+    }
+    if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
+      toast.error('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+      return;
+    }
 
     setIsSaving(true);
     try {
       const payload = {
         ...formData,
+        period: formData.startDate
+          ? `${formatMonthLabel(formData.startDate)}${formData.isCurrent ? ' — Present' : formData.endDate ? ` — ${formatMonthLabel(formData.endDate)}` : ''}`
+          : editingItem?.period || '',
+        endDate: formData.isCurrent ? '' : formData.endDate,
         highlights: formData.highlights.split('\n').map((h) => h.trim()).filter(Boolean)
       };
 
@@ -386,11 +460,17 @@ export default function ExperiencePage() {
                       <span>{item.period}</span>
                     </span>
                     {item.location && (
-                      <span className="flex items-center gap-1">
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1 hover:text-[#E66F52]"
+                      >
                         <MapPin className="w-3.5 h-3.5" />
                         <span>{item.location}</span>
-                      </span>
+                      </a>
                     )}
+                    {item.employmentType && <span>{item.employmentType}</span>}
                   </div>
 
                   {item.description && (
@@ -471,6 +551,7 @@ export default function ExperiencePage() {
             </div>
 
             <form onSubmit={handleSaveForm} className="space-y-4">
+              <FormRequirementsNote />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#171717] mb-1.5">
@@ -502,28 +583,85 @@ export default function ExperiencePage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#171717] mb-1.5">
-                    Periode / Rentang Waktu
+                    Periode Mulai
                   </label>
                   <input
-                    type="text"
-                    value={formData.period}
-                    onChange={(e) => setFormData({ ...formData, period: e.target.value })}
-                    placeholder="June 2026 — Present"
+                    type="month"
+                    value={formData.startDate}
+                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#171717] mb-1.5">
-                    Lokasi Kerja
+                    Periode Akhir
                   </label>
                   <input
-                    type="text"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder="Semarang, Indonesia & Hybrid"
+                    type="month"
+                    value={formData.endDate}
+                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                    disabled={formData.isCurrent}
                     className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
                   />
+                  <label className="mt-2 flex items-center gap-2 text-xs text-[#5F5A57] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.isCurrent}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        isCurrent: e.target.checked,
+                        endDate: e.target.checked ? '' : formData.endDate
+                      })}
+                      className="accent-[#E66F52]"
+                    />
+                    Masih Bekerja
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#171717] mb-1.5">
+                    Lokasi Kerja
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      placeholder="Cari atau masukkan lokasi kerja"
+                      className="min-w-0 flex-1 px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
+                    />
+                    <a
+                      href={formData.location.trim()
+                        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formData.location)}`
+                        : undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Cari lokasi di Google Maps"
+                      title="Cari lokasi di Google Maps"
+                      aria-disabled={!formData.location.trim()}
+                      tabIndex={formData.location.trim() ? 0 : -1}
+                      className={`inline-flex items-center justify-center px-3 rounded-xl border border-[rgba(23,23,23,0.1)] text-[#5F5A57] hover:text-[#E66F52] hover:border-[#E66F52] ${formData.location.trim() ? '' : 'pointer-events-none opacity-40'}`}
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#171717] mb-1.5">
+                    Kategori Kerja
+                  </label>
+                  <select
+                    value={formData.employmentType}
+                    onChange={(e) => setFormData({ ...formData, employmentType: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
+                  >
+                    <option value="">Pilih kategori kerja</option>
+                    {employmentTypes.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import CategoryManageModal from '../components/CategoryManageModal';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
 import {
@@ -848,6 +849,7 @@ export default function ProjectsPage() {
             </div>
 
             <form onSubmit={handleSaveForm} className="space-y-5">
+              <FormRequirementsNote />
               {/* Row 1: Title & Category */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

@@ -60,9 +60,21 @@ export default function Experience() {
                       <span className="inline-block text-sm sm:text-base font-semibold text-[#E66F52] tracking-tight">
                         {item.period}
                       </span>
-                      <span className="block text-xs text-[#5F5A57] mt-1">
-                        {item.location}
-                      </span>
+                      {item.location && (
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-xs text-[#5F5A57] hover:text-[#E66F52] transition-colors"
+                        >
+                          {item.location}
+                        </a>
+                      )}
+                      {item.employmentType && (
+                        <span className="mt-2 inline-flex rounded-full bg-white/70 px-2.5 py-1 text-[11px] font-medium text-[#5F5A57] border border-[rgba(23,23,23,0.06)]">
+                          {item.employmentType}
+                        </span>
+                      )}
                     </div>
 
                     {/* Role & Company */}

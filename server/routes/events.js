@@ -7,13 +7,52 @@ import jwt from 'jsonwebtoken';
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET;
 
+function isValidDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function formatEventDate(value) {
+  if (!isValidDate(value)) return '';
+  const [year, month, day] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+function buildEventDate(startDate, endDate) {
+  const start = formatEventDate(startDate);
+  if (!start) return '';
+  const end = formatEventDate(endDate);
+  return end && endDate !== startDate ? `${start} — ${end}` : start;
+}
+
+function validateEventDates(startDate, endDate) {
+  if ((startDate && !isValidDate(startDate)) || (endDate && !isValidDate(endDate))) {
+    return 'Tanggal event tidak valid.';
+  }
+  if (endDate && !startDate) return 'Tanggal mulai wajib diisi jika tanggal akhir dipilih.';
+  if (startDate && endDate && endDate < startDate) {
+    return 'Tanggal akhir tidak boleh sebelum tanggal mulai.';
+  }
+  return '';
+}
+
 function formatEvent(row) {
   if (!row) return null;
+  const startDate = row.start_date || '';
+  const endDate = row.end_date || '';
   return {
     id: row.id,
     title: row.title || '',
     organizer: row.organizer || '',
-    date: row.date || '',
+    date: buildEventDate(startDate, endDate) || row.date || '',
+    startDate,
+    endDate,
     period: row.period || '',
     location: row.location || '',
     role: row.role || '',
@@ -81,6 +120,8 @@ router.post('/', authenticateToken, async (req, res) => {
       organizer,
       date,
       period,
+      startDate = '',
+      endDate = '',
       location,
       role,
       description,
@@ -93,22 +134,26 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!title || !title.trim()) {
       return res.status(400).json({ success: false, message: 'Nama event / kegiatan wajib diisi.' });
     }
+    const dateError = validateEventDates(startDate, endDate);
+    if (dateError) return res.status(400).json({ success: false, message: dateError });
 
     const maxOrder = (await db.prepare('SELECT MAX(display_order) as "maxOrder" FROM events').get())?.maxOrder || 0;
     const finalOrder = displayOrder !== undefined ? displayOrder : maxOrder + 1;
 
     const stmt = db.prepare(`
       INSERT INTO events (
-        title, organizer, date, period, location, role,
+        title, organizer, date, period, start_date, end_date, location, role,
         description, image_url, link_url, display_order, is_visible
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const result = await stmt.run(
       title.trim(),
       organizer || '',
-      date || '',
+      startDate ? buildEventDate(startDate, endDate) : date || '',
       period || '',
+      startDate || '',
+      endDate || '',
       location || '',
       role || 'Peserta',
       description || '',
@@ -137,6 +182,8 @@ router.put('/:id', authenticateToken, async (req, res) => {
       organizer,
       date,
       period,
+      startDate,
+      endDate,
       location,
       role,
       description,
@@ -151,12 +198,19 @@ router.put('/:id', authenticateToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Event not found' });
     }
 
+    const nextStartDate = startDate !== undefined ? startDate : existing.start_date || '';
+    const nextEndDate = endDate !== undefined ? endDate : existing.end_date || '';
+    const dateError = validateEventDates(nextStartDate, nextEndDate);
+    if (dateError) return res.status(400).json({ success: false, message: dateError });
+
     const stmt = db.prepare(`
       UPDATE events SET
         title = ?,
         organizer = ?,
         date = ?,
         period = ?,
+        start_date = ?,
+        end_date = ?,
         location = ?,
         role = ?,
         description = ?,
@@ -171,8 +225,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
     await stmt.run(
       title || existing.title,
       organizer !== undefined ? organizer : existing.organizer,
-      date !== undefined ? date : existing.date,
+      nextStartDate ? buildEventDate(nextStartDate, nextEndDate) : date !== undefined ? date : existing.date,
       period !== undefined ? period : existing.period,
+      nextStartDate,
+      nextEndDate,
       location !== undefined ? location : existing.location,
       role !== undefined ? role : existing.role,
       description !== undefined ? description : existing.description,

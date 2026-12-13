@@ -6,6 +6,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
 import ImageCropModal from '../components/ImageCropModal';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import { usePortfolioData } from '../../context/PortfolioDataContext';
 import {
   Calendar,
@@ -25,6 +26,16 @@ import {
   Image as ImageIcon,
   CheckCircle2
 } from 'lucide-react';
+
+function formatEventDate(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
 
 export default function EventsPage() {
   const toast = useToast();
@@ -54,6 +65,8 @@ export default function EventsPage() {
     organizer: '',
     date: '',
     period: '',
+    startDate: '',
+    endDate: '',
     location: '',
     role: 'Peserta',
     description: '',
@@ -149,6 +162,8 @@ export default function EventsPage() {
       organizer: '',
       date: '',
       period: new Date().getFullYear().toString(),
+      startDate: '',
+      endDate: '',
       location: '',
       role: 'Peserta',
       description: '',
@@ -167,6 +182,8 @@ export default function EventsPage() {
       organizer: item.organizer || '',
       date: item.date || '',
       period: item.period || '',
+      startDate: item.startDate || '',
+      endDate: item.endDate || '',
       location: item.location || '',
       role: item.role || 'Peserta',
       description: item.description || '',
@@ -217,14 +234,29 @@ export default function EventsPage() {
       toast.error('Nama Event/Kegiatan wajib diisi.');
       return;
     }
+    if (formData.endDate && !formData.startDate) {
+      toast.error('Tanggal mulai perlu diisi jika tanggal akhir dipilih.');
+      return;
+    }
+    if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
+      toast.error('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+      return;
+    }
 
     setIsSaving(true);
     try {
+      const payload = {
+        ...formData,
+        date: formData.startDate
+          ? `${formatEventDate(formData.startDate)}${formData.endDate && formData.endDate !== formData.startDate ? ` — ${formatEventDate(formData.endDate)}` : ''}`
+          : editingItem?.date || formData.date || ''
+      };
       if (editingItem) {
-        await api.updateEvent(editingItem.id, formData).catch(() => null);
+        const res = await api.updateEvent(editingItem.id, payload);
+        if (!res.success) throw new Error(res.message || 'Gagal memperbarui event.');
         toast.success('Event berhasil diperbarui.');
         const updatedList = events.map((ev) =>
-          ev.id === editingItem.id ? { ...ev, ...formData } : ev
+          ev.id === editingItem.id ? { ...ev, ...payload } : ev
         );
         setEvents(updatedList);
         syncCache(updatedList);
@@ -232,17 +264,14 @@ export default function EventsPage() {
           section: 'Event & Kegiatan',
           sectionKey: 'events',
           action: 'Update',
-          details: formData.title,
+          details: payload.title,
           patch: { events: updatedList }
         });
         setIsFormOpen(false);
       } else {
-        const res = await api.createEvent(formData).catch(() => null);
-        const newItem = res?.data || {
-          ...formData,
-          id: Date.now(),
-          createdAt: new Date().toISOString()
-        };
+        const res = await api.createEvent(payload);
+        if (!res.success || !res.data) throw new Error(res.message || 'Gagal menambahkan event.');
+        const newItem = res.data;
         toast.success('Event baru berhasil ditambahkan.');
         const newList = [...events, newItem];
         setEvents(newList);
@@ -251,7 +280,7 @@ export default function EventsPage() {
           section: 'Event & Kegiatan',
           sectionKey: 'events',
           action: 'Tambah',
-          details: formData.title,
+          details: payload.title,
           patch: { events: newList }
         });
         setIsFormOpen(false);
@@ -484,10 +513,15 @@ export default function EventsPage() {
                     </span>
                   )}
                   {item.location && (
-                    <span className="flex items-center gap-1">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1 hover:text-[#E66F52]"
+                    >
                       <MapPin className="w-3 h-3 text-[#5F5A57]" />
                       <span>{item.location}</span>
-                    </span>
+                    </a>
                   )}
                 </div>
 
@@ -572,6 +606,7 @@ export default function EventsPage() {
             </div>
 
             <form onSubmit={handleSaveForm} className="space-y-4">
+              <FormRequirementsNote />
               <div>
                 <label className="block text-xs font-semibold text-[#171717] mb-1.5">
                   Nama Event / Kegiatan *
@@ -617,13 +652,24 @@ export default function EventsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#171717] mb-1.5">
-                    Waktu / Periode
+                    Tanggal Mulai
                   </label>
                   <input
-                    type="text"
-                    value={formData.date}
-                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    placeholder="Contoh: 15 Okt 2026 atau 2026"
+                    type="date"
+                    value={formData.startDate}
+                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#171717] mb-1.5">
+                    Tanggal Akhir
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.endDate}
+                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
                   />
                 </div>
@@ -632,13 +678,29 @@ export default function EventsPage() {
                   <label className="block text-xs font-semibold text-[#171717] mb-1.5">
                     Lokasi
                   </label>
-                  <input
-                    type="text"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    placeholder="Contoh: Semarang, Indonesia / Online"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      placeholder="Contoh: Semarang, Indonesia / Online"
+                      className="min-w-0 flex-1 px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-sm focus:border-[#E66F52] focus:outline-none"
+                    />
+                    <a
+                      href={formData.location.trim()
+                        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formData.location)}`
+                        : undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Cari lokasi di Google Maps"
+                      title="Cari lokasi di Google Maps"
+                      aria-disabled={!formData.location.trim()}
+                      tabIndex={formData.location.trim() ? 0 : -1}
+                      className={`inline-flex items-center justify-center px-3 rounded-xl border border-[rgba(23,23,23,0.1)] text-[#5F5A57] hover:text-[#E66F52] hover:border-[#E66F52] ${formData.location.trim() ? '' : 'pointer-events-none opacity-40'}`}
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </div>
                 </div>
               </div>
 

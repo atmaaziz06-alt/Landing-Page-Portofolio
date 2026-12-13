@@ -1,0 +1,3 @@
+ALTER TABLE public.events
+  ADD COLUMN IF NOT EXISTS start_date TEXT,
+  ADD COLUMN IF NOT EXISTS end_date TEXT;

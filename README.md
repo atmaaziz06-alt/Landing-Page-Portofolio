@@ -31,7 +31,9 @@ writes.
    `supabase/migrations/20261012000000_supabase_upload_storage.sql` to create the public upload bucket,
    `supabase/migrations/20261012001000_allow_video_uploads.sql` to allow MP4/WebM uploads, and
    `supabase/migrations/20261013000000_remove_content_history.sql` to remove the obsolete history
-   table and RPC functions.
+   table and RPC functions. Apply `supabase/migrations/20261213000000_add_experience_period_and_type.sql`
+   to add structured dates and employment categories to experience records, then apply
+   `supabase/migrations/20261213001000_add_event_date_range.sql` to add structured event dates.
 2. In Vercel project settings, set `SUPABASE_URL` to the project's API URL and
    `SUPABASE_SERVICE_ROLE_KEY` to its service-role key. Keep that key server-side; do not use it
    as a `VITE_*` variable or expose it to the browser. Also set a unique `JWT_SECRET` and a strong

@@ -6,6 +6,7 @@ import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
 import ImageCropModal from '../components/ImageCropModal';
 import CategoryManageModal from '../components/CategoryManageModal';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import { usePortfolioData } from '../../context/PortfolioDataContext';
 import {
   Award,
@@ -736,6 +737,7 @@ export default function CertificationsPage() {
             </div>
 
             <form onSubmit={handleSaveForm} className="space-y-4">
+              <FormRequirementsNote />
               <div>
                 <label className="block text-xs font-semibold text-[#171717] mb-1.5">
                   Nama Sertifikasi / Lisensi *
@@ -768,7 +770,7 @@ export default function CertificationsPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block text-xs font-semibold text-[#171717]">
-                      Bidang / Kategori *
+                      Bidang / Kategori
                     </label>
                     <button
                       type="button"

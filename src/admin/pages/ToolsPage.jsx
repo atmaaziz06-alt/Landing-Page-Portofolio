@@ -7,6 +7,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import CategoryManageModal from '../components/CategoryManageModal';
 import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import { resolveToolIcon, autoOptimizeImage } from '../../utils/toolIcons';
 import { usePortfolioData } from '../../context/PortfolioDataContext';
 import {
@@ -753,6 +754,7 @@ export default function ToolsPage() {
             </div>
 
             <form onSubmit={handleSaveForm} className="space-y-4">
+              <FormRequirementsNote />
               <div>
                 <label className="block text-xs font-semibold text-[#171717] mb-1.5">
                   Nama Tool / Software *

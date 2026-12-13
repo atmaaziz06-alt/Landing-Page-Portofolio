@@ -7,6 +7,34 @@ import jwt from 'jsonwebtoken';
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET;
 
+function formatMonth(value) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value || '')) return '';
+  const [year, month] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+function buildPeriod(startDate, endDate, isCurrent) {
+  const start = formatMonth(startDate);
+  if (!start) return '';
+  const end = isCurrent ? 'Present' : formatMonth(endDate);
+  return end ? `${start} — ${end}` : start;
+}
+
+function validateDates(startDate, endDate, isCurrent) {
+  if ((startDate && !formatMonth(startDate)) || (endDate && !formatMonth(endDate))) {
+    return 'Start and end dates must be valid calendar months.';
+  }
+  if (isCurrent && !startDate) return 'A start date is required when this experience is marked as current.';
+  if (endDate && !startDate) return 'A start date is required when an end date is provided.';
+  if (startDate && !endDate && !isCurrent) return 'Provide an end date or mark this experience as current.';
+  if (startDate && endDate && endDate < startDate) return 'The end date cannot be before the start date.';
+  return '';
+}
+
 // Helper to format experience row
 function formatExperience(row) {
   if (!row) return null;
@@ -17,12 +45,20 @@ function formatExperience(row) {
     parsedHighlights = [];
   }
 
+  const isCurrent = Boolean(row.is_current);
+  const startDate = row.start_date || '';
+  const endDate = row.end_date || '';
+
   return {
     id: row.id,
-    period: row.period || '',
+    period: buildPeriod(startDate, endDate, isCurrent) || row.period || '',
+    startDate,
+    endDate,
+    isCurrent,
     role: row.role || '',
     company: row.company || '',
     location: row.location || '',
+    employmentType: row.employment_type || '',
     description: row.description || '',
     highlights: parsedHighlights,
     logoUrl: row.logo_url || '',
@@ -71,9 +107,13 @@ router.post('/', authenticateToken, async (req, res) => {
   try {
     const {
       period,
+      startDate = '',
+      endDate = '',
+      isCurrent = false,
       role,
       company,
       location,
+      employmentType = '',
       description,
       highlights,
       logoUrl,
@@ -84,6 +124,8 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!role || !company) {
       return res.status(400).json({ success: false, message: 'Role and Company name are required.' });
     }
+    const dateError = validateDates(startDate, isCurrent ? '' : endDate, isCurrent === true);
+    if (dateError) return res.status(400).json({ success: false, message: dateError });
 
     let order = displayOrder;
     if (order === undefined || order === null) {
@@ -97,12 +139,17 @@ router.post('/', authenticateToken, async (req, res) => {
 
     const stmt = db.prepare(`
       INSERT INTO experiences (
-        period, role, company, location, description, highlights, logo_url, display_order, is_visible
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        period, start_date, end_date, is_current, employment_type,
+        role, company, location, description, highlights, logo_url, display_order, is_visible
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const result = await stmt.run(
-      period || '',
+      startDate ? buildPeriod(startDate, isCurrent ? '' : endDate, isCurrent === true) : period || '',
+      startDate || '',
+      isCurrent ? '' : endDate || '',
+      isCurrent === true ? 1 : 0,
+      employmentType || '',
       role,
       company,
       location || '',
@@ -134,9 +181,13 @@ router.put('/:id', authenticateToken, async (req, res) => {
 
     const {
       period,
+      startDate,
+      endDate,
+      isCurrent,
       role,
       company,
       location,
+      employmentType,
       description,
       highlights,
       logoUrl,
@@ -148,6 +199,12 @@ router.put('/:id', authenticateToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Role and Company name are required.' });
     }
 
+    const nextStartDate = startDate !== undefined ? startDate : existing.start_date || '';
+    const nextIsCurrent = isCurrent !== undefined ? isCurrent === true : Boolean(existing.is_current);
+    const nextEndDate = nextIsCurrent ? '' : endDate !== undefined ? endDate : existing.end_date || '';
+    const dateError = validateDates(nextStartDate, nextEndDate, nextIsCurrent);
+    if (dateError) return res.status(400).json({ success: false, message: dateError });
+
     const highlightsList = Array.isArray(highlights)
       ? highlights
       : (typeof highlights === 'string' ? highlights.split('\n').map(h => h.trim()).filter(Boolean) : []);
@@ -155,6 +212,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
     const stmt = db.prepare(`
       UPDATE experiences SET
         period = ?,
+        start_date = ?,
+        end_date = ?,
+        is_current = ?,
+        employment_type = ?,
         role = ?,
         company = ?,
         location = ?,
@@ -168,7 +229,11 @@ router.put('/:id', authenticateToken, async (req, res) => {
     `);
 
     await stmt.run(
-      period ?? existing.period,
+      nextStartDate ? buildPeriod(nextStartDate, nextEndDate, nextIsCurrent) : period ?? existing.period,
+      nextStartDate,
+      nextEndDate,
+      nextIsCurrent ? 1 : 0,
+      employmentType ?? existing.employment_type ?? '',
       role,
       company,
       location ?? existing.location,

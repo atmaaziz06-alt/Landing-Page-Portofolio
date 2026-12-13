@@ -14,6 +14,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import ImageCropModal from '../components/ImageCropModal';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import { usePortfolioData } from '../../context/PortfolioDataContext';
 
 export default function ProfilePage() {
@@ -293,6 +294,7 @@ export default function ProfilePage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        <FormRequirementsNote />
         {/* 1. Photos Section */}
         <div className="rounded-[28px] bg-[#FBEFE9] border border-[rgba(23,23,23,0.08)] p-6 sm:p-8 shadow-xs">
           <h2 className="text-base font-semibold text-[#171717] mb-5 flex items-center gap-2">

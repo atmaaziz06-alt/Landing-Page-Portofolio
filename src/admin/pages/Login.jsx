@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import { Lock, Mail, Eye, EyeOff, Loader2, ArrowLeft, Shield } from 'lucide-react';
 
 export default function Login() {
@@ -105,13 +106,14 @@ export default function Login() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            <FormRequirementsNote />
             {/* Identifier (Email / Username) */}
             <div>
               <label
                 htmlFor="identifier"
                 className="block text-xs font-semibold text-[#171717] mb-2 uppercase tracking-wider"
               >
-                Email
+                Email *
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#5F5A57]">
@@ -137,7 +139,7 @@ export default function Login() {
                 htmlFor="password"
                 className="block text-xs font-semibold text-[#171717] mb-2 uppercase tracking-wider"
               >
-                Password
+                Password *
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#5F5A57]">

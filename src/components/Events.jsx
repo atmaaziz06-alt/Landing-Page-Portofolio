@@ -113,10 +113,15 @@ export default function Events() {
                         </div>
                       )}
                       {item.location && (
-                        <div className="flex items-center gap-1.5">
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-1.5 hover:text-[#E66F52] transition-colors"
+                        >
                           <MapPin className="w-3.5 h-3.5 text-[#5F5A57]" />
                           <span>{item.location}</span>
-                        </div>
+                        </a>
                       )}
                     </div>
 

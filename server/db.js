@@ -279,6 +279,10 @@ export async function initDB() {
       CREATE TABLE IF NOT EXISTS experiences (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         period TEXT,
+        start_date TEXT,
+        end_date TEXT,
+        is_current INTEGER DEFAULT 0,
+        employment_type TEXT,
         role TEXT NOT NULL,
         company TEXT NOT NULL,
         location TEXT,
@@ -369,6 +373,8 @@ export async function initDB() {
         organizer TEXT,
         date TEXT,
         period TEXT,
+        start_date TEXT,
+        end_date TEXT,
         location TEXT,
         role TEXT,
         description TEXT,
@@ -398,6 +404,29 @@ export async function initDB() {
       );
 
   `);
+
+  const experienceColumns = new Set(
+    nativeDb.prepare('PRAGMA table_info(experiences)').all().map((column) => column.name)
+  );
+  const missingExperienceColumns = [
+    ['start_date', 'TEXT'],
+    ['end_date', 'TEXT'],
+    ['is_current', 'INTEGER DEFAULT 0'],
+    ['employment_type', 'TEXT']
+  ];
+  for (const [column, definition] of missingExperienceColumns) {
+    if (!experienceColumns.has(column)) {
+      nativeDb.exec(`ALTER TABLE experiences ADD COLUMN ${column} ${definition}`);
+    }
+  }
+  const eventColumns = new Set(
+    nativeDb.prepare('PRAGMA table_info(events)').all().map((column) => column.name)
+  );
+  for (const column of ['start_date', 'end_date']) {
+    if (!eventColumns.has(column)) {
+      nativeDb.exec(`ALTER TABLE events ADD COLUMN ${column} TEXT`);
+    }
+  }
 
   nativeDb.exec('DROP TABLE IF EXISTS content_history;');
   seedInitialData();

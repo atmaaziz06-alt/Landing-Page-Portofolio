@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Trash2, Tag, AlertTriangle, Loader2, ArrowRight } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import FormRequirementsNote from './FormRequirementsNote';
 
 export default function CategoryManageModal({
   isOpen,
@@ -111,14 +112,16 @@ export default function CategoryManageModal({
         <div className="flex-1 overflow-y-auto py-5 space-y-6 custom-scrollbar">
           {/* Add Category Form */}
           <form onSubmit={handleAdd} className="space-y-2">
+            <FormRequirementsNote />
             <label className="text-xs font-semibold text-[#171717] uppercase tracking-wider block">
-              Tambah Kategori Baru
+              Tambah Kategori Baru *
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
+                required
                 placeholder={`Contoh: AI Tools, 3D Art, Motion Graphic...`}
                 className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-[rgba(23,23,23,0.1)] text-xs sm:text-sm text-[#171717] focus:border-[#E66F52] focus:outline-none shadow-2xs"
               />

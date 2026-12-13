@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import StatusBadge from '../components/StatusBadge';
 import EmptyState from '../components/EmptyState';
+import FormRequirementsNote from '../components/FormRequirementsNote';
 import {
   Mail,
   Phone,
@@ -283,6 +284,7 @@ export default function ContactPage() {
 
       {/* 1. CTA & Direct Contact Form */}
       <form onSubmit={handleSaveContact} className="rounded-[28px] bg-[#FBEFE9] border border-[rgba(23,23,23,0.08)] p-6 sm:p-8 shadow-xs space-y-5">
+        <FormRequirementsNote />
         <div className="flex items-center justify-between pb-3 border-b border-[rgba(23,23,23,0.06)]">
           <h2 className="text-base font-semibold text-[#171717] flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-[#E66F52]" />
@@ -572,6 +574,7 @@ export default function ContactPage() {
             </div>
 
             <form onSubmit={handleSaveSocial} className="space-y-4">
+              <FormRequirementsNote />
               <div>
                 <label className="block text-xs font-semibold text-[#171717] mb-1.5">
                   Platform *
